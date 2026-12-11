@@ -1,3 +1,5 @@
+import os
+
 import matplotlib.pyplot as plt
 from matplotlib.ticker import MaxNLocator
 
@@ -33,17 +35,17 @@ def plot_costs(stima_finale, n_depth):
     ax.set_title("Costo algoritmi - senza DFS\ndepth: " + str(n_depth))
     ax.grid(True)
 
-    # Grafico 3: n_child di tutti gli algoritmi
+    # Grafico 3: nodi espansi di tutti gli algoritmi
     ax = axes[2]
     for record in stima_finale.values():
-        x = list(range(1, len(record["n_child"]) + 1))
-        y = record["n_child"]
+        x = list(range(1, len(record["n_expand"]) + 1))
+        y = record["n_expand"]
         ax.plot(x, y, marker="o", label=record["nome"])
 
     ax.yaxis.set_major_locator(MaxNLocator(integer=True))
     ax.set_xlabel("numero problema")
-    ax.set_ylabel("n_child")
-    ax.set_title("Generazione child\ndepth: " + str(n_depth))
+    ax.set_ylabel("n_expand")
+    ax.set_title("Nodi espansi\ndepth: " + str(n_depth))
     ax.grid(True)
 
     # Legenda unica sotto i tre grafici
@@ -64,21 +66,31 @@ def plot_costs(stima_finale, n_depth):
     plt.show()
 
 
-def plot_media(media, depth):
+def _finish(output_dir, name):
+    '''mostra il grafico, oppure lo salva in output_dir come PNG'''
+    if output_dir is None:
+        plt.show()
+    else:
+        os.makedirs(output_dir, exist_ok=True)
+        plt.savefig(os.path.join(output_dir, f"{name}.png"), dpi=110, bbox_inches="tight")
+        plt.close()
+
+
+def plot_media(media, depth, output_dir=None):
     # Grafico 1: media n_expand con deviazione standard
     plt.figure(figsize=size)
     for record in media.values():
         x = depth
         y = record["media_n_expand"]
         plt.plot(x, y, marker="o", label=record["nome"])
-    plt.xlabel("Profondità")
-    plt.ylabel("Media n_expand")
-    plt.title("Media nodi espansi in funzione della profondità")
+    plt.xlabel("Optimal solution depth")
+    plt.ylabel("Mean expanded nodes (log)")
+    plt.title("Expanded nodes vs. solution depth")
     plt.yscale("log")
     plt.legend(loc="upper left", bbox_to_anchor=(1.02, 1))
     plt.tight_layout()
     plt.grid(True)
-    plt.show()
+    _finish(output_dir, "expanded_nodes")
 
     # Tabella 1: media n_expand +/- std_n_expand
     fig, ax = plt.subplots(figsize=size)
@@ -95,9 +107,9 @@ def plot_media(media, depth):
     table.auto_set_font_size(False)
     table.set_fontsize(9)
     table.scale(1.2, 1.5)
-    plt.title("Tabella media n_expand +/- std_n_expand")
+    plt.title("Expanded nodes: mean +/- standard deviation")
     plt.tight_layout()
-    plt.show()
+    _finish(output_dir, "expanded_nodes_table")
 
     # Grafico 2: media n_memory
     plt.figure(figsize=size)
@@ -105,14 +117,14 @@ def plot_media(media, depth):
         x = depth
         y = record["media_n_memory"]
         plt.plot(x, y, marker="o", label=record["nome"])
-    plt.xlabel("Profondità")
-    plt.ylabel("Media n_memory")
-    plt.title("Media nodi massimi in memoria in funzione della profondità")
+    plt.xlabel("Optimal solution depth")
+    plt.ylabel("Mean max nodes in memory (log)")
+    plt.title("Max nodes in memory vs. solution depth")
     plt.yscale("log")
     plt.legend(loc="upper left", bbox_to_anchor=(1.02, 1))
     plt.tight_layout()
     plt.grid(True)
-    plt.show()
+    _finish(output_dir, "max_nodes_in_memory")
 
     # Tabella 2: media n_memory +/- std_n_memory
     fig, ax = plt.subplots(figsize=size)
@@ -129,9 +141,9 @@ def plot_media(media, depth):
     table.auto_set_font_size(False)
     table.set_fontsize(9)
     table.scale(1.2, 1.5)
-    plt.title("Tabella media n_memory +/- std_n_memory")
+    plt.title("Max nodes in memory: mean +/- standard deviation")
     plt.tight_layout()
-    plt.show()
+    _finish(output_dir, "max_nodes_in_memory_table")
 
     # Grafico 3: media n_aux_state
     excluded = {"IDDFS", "DLS", "IDAStar Manhattan", "IDAStar Linear Conflict"}
@@ -141,14 +153,14 @@ def plot_media(media, depth):
         x = depth
         y = record["media_n_aux_state"]
         plt.plot(x, y, marker="o", label=record["nome"])
-    plt.xlabel("Profondità")
-    plt.ylabel("Media n_aux_state")
-    plt.title("Media strutture ausiliarie memorizzate in funzione della profondità")
+    plt.xlabel("Optimal solution depth")
+    plt.ylabel("Mean auxiliary states (log)")
+    plt.title("States in auxiliary structures vs. solution depth")
     plt.yscale("log")
     plt.legend(loc="upper left", bbox_to_anchor=(1.02, 1))
     plt.tight_layout()
     plt.grid(True)
-    plt.show()
+    _finish(output_dir, "auxiliary_states")
 
     # Tabella 3: media n_aux_state +/- std_n_aux_state
     fig, ax = plt.subplots(figsize=size)
@@ -165,6 +177,6 @@ def plot_media(media, depth):
     table.auto_set_font_size(False)
     table.set_fontsize(9)
     table.scale(1.2, 1.5)
-    plt.title("Tabella media n_aux_state +/- std_n_aux_state")
+    plt.title("Auxiliary states: mean +/- standard deviation")
     plt.tight_layout()
-    plt.show()
+    _finish(output_dir, "auxiliary_states_table")

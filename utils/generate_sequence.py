@@ -100,5 +100,20 @@ def genera_n_problemi_profondita(n, size, depth, filename=None):
     print(f"\n✓ {n} problemi a profondità {depth} generati e salvati in '{filename}'")
     return problemi
 
-# 10 15 20 25 30
-genera_n_problemi_profondita(n=100, size=3, depth=5)
+if __name__ == "__main__":
+    import argparse
+    import os
+
+    parser = argparse.ArgumentParser(description="Genera problemi con soluzione ottima di profondità fissata.")
+    parser.add_argument("depth", type=int, help="profondità ottima della soluzione")
+    parser.add_argument("-n", type=int, default=100, help="numero di problemi (default 100)")
+    parser.add_argument("--size", type=int, default=3, help="lato della griglia (default 3)")
+    args = parser.parse_args()
+
+    test_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "test")
+    genera_n_problemi_profondita(
+        n=args.n,
+        size=args.size,
+        depth=args.depth,
+        filename=os.path.join(test_dir, f"test_{args.depth}.json"),
+    )

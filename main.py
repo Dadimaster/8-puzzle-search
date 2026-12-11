@@ -1,5 +1,9 @@
+import argparse
 import json
+import os
 import statistics
+import time
+
 from core.puzzle import Puzzle
 from algorithms.bfs import BFS
 from algorithms.dfs import DFS
@@ -9,107 +13,114 @@ from algorithms.ucs import UCS
 from algorithms.astar import AStar
 from algorithms.bidirectional_bfs import BidirectionalBFS
 from algorithms.idastar import IDAStar
-from config import *
-from utils.plotting import plot_costs, plot_media
+from config import DEFAULT_DLS_LIMIT, DEFAULT_IDDFS_MAX_DEPTH
+
+TEST_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "test")
+AVAILABLE_DEPTHS = [5, 10, 15, 20, 25, 30, 31]
+
+# nome -> funzione che, dato il problema, esegue la ricerca
+SOLVERS = {
+    "DFS": lambda p: DFS(p).search(),
+    "BFS": lambda p: BFS(p).search(),
+    "UCS": lambda p: UCS(p).search(),
+    "IDDFS": lambda p: IDDFS(p, DEFAULT_IDDFS_MAX_DEPTH).search(),
+    "DLS": lambda p: DLS(p, DEFAULT_DLS_LIMIT).search(),
+    "AStar Manhattan": lambda p: AStar(p).search(linear=False),
+    "AStar Linear Conflict": lambda p: AStar(p).search(linear=True),
+    "IDAStar Manhattan": lambda p: IDAStar(p).search(linear=False),
+    "IDAStar Linear Conflict": lambda p: IDAStar(p).search(linear=True),
+    "Bidirectional": lambda p: BidirectionalBFS(p).search(),
+}
+
+METRICS = ["n_expand", "n_memory", "n_aux_state"]
 
 
+def load_problems(depth):
+    '''carica i problemi di test con soluzione ottima di profondità depth'''
+    with open(os.path.join(TEST_DIR, f"test_{depth}.json"), "r", encoding="utf-8") as f:
+        return json.load(f)
 
-#v=[5,10,15,20,25,30,31]
-v=[5, 10]
-names=["DFS","BFS","UCS","IDDFS","DLS","AStar Manhattan","AStar Linear Conflict","IDAStar Manhattan","IDAStar Linear Conflict","Bidirectional"]
-media={}
-out=[]
 
-for j in v:
-    file_path= "/Users/diego/Documents/MAGISTRALE/AI/Project_v4/test/test_"+str(j)+".json"
-    with open(file_path, "r", encoding="utf-8") as f:
-        dati = json.load(f)
-        n_depth = dati[0]["depth"]
-    el = len(dati)
-    stima_finale = {}  # creo dizionario risultati per plotting finale
-    for i in range(el):
-        #print(i)
+def run_depth(depth, algorithms, limit=None):
+    '''esegue gli algoritmi su tutti i problemi di una profondità e raccoglie le metriche'''
+    problems = load_problems(depth)[:limit]
+    results = {name: {"costo": [], **{m: [] for m in METRICS}, "non_risolti": 0, "tempo": 0.0}
+               for name in algorithms}
 
-        initial_state = dati[i]["stato_iniziale"]
-        problem = Puzzle(initial_state,el=9)  # chiamo classe puzzle in \core\puzzle.py
+    for problem_data in problems:
+        problem = Puzzle(problem_data["stato_iniziale"], el=9)
 
-        # creo una lista d contenente i dati per ogni algoritmo in modo da eseguirli in maniera itterativa
-        solvers = [
-            ("DFS", DFS(problem), {}),
-            ("BFS", BFS(problem), {}),
-            ("UCS", UCS(problem), {}),
-            ("IDDFS", IDDFS(problem, DEFAULT_IDDFS_MAX_DEPTH), {}),
-            ("DLS", DLS(problem, DEFAULT_DLS_LIMIT), {}),
-            ("AStar Manhattan", AStar(problem), {"linear": False}),
-            ("AStar Linear Conflict", AStar(problem), {"linear": True}),
-            ("IDAStar Manhattan", IDAStar(problem), {"linear": False}),
-            ("IDAStar Linear Conflict", IDAStar(problem), {"linear": True}),
-            ("Bidirectional", BidirectionalBFS(problem), {})
-        ]
+        for name in algorithms:
+            start = time.perf_counter()
+            result = SOLVERS[name](problem)
+            results[name]["tempo"] += time.perf_counter() - start
 
-        for name, solver, kwargs in solvers:
-            result = solver.search(**kwargs) if kwargs else solver.search()  # non tutti i metodi risolutivi vogliono l'argomento
-            # print("+1")
-            if result is None:  # a volte dls e simili non trovano soluzione e restituiscono none
-                print(f"{name} non ha trovato una soluzione")
+            if result is None:  # DLS può non trovare soluzione entro il limite
+                results[name]["non_risolti"] += 1
                 continue
 
-            if name not in stima_finale:  # aggiungo chiave (nome algoritmo) per ogni nuovo algoritmo
-                stima_finale[name] = {"nome": name, "costo": [], "n_expand": [], "n_memory": [], "n_aux_state": []}
-            stima_finale[name]["costo"].append(result["cost"])  # poi appendo costo di quel tentativo
-            stima_finale[name]["n_expand"].append(result["n_expand"])  # poi appendo figlio generati di quel tentativo
-            stima_finale[name]["n_memory"].append(result["n_memory"])
-            stima_finale[name]["n_aux_state"].append(result["n_aux_state"])
+            results[name]["costo"].append(result["cost"])
+            for metric in METRICS:
+                results[name][metric].append(result[metric])
+
+    return len(problems), results
 
 
-
-    for record in stima_finale.values():  # printo i 3 parametri per ogni algoritmo
-        print(record["nome"])
-        print("costo:",record["costo"])
-        print("n_expand:",record["n_expand"])
-        print("n_memory:",record["n_memory"])
-        print("n_aux_state:",record["n_aux_state"])
-#         out.append(record["nome"])
-#         out.append(f"costo:{record["costo"]}")
-#         out.append(f"n_expand:{record["n_expand"]}")
-#         out.append(f"n_memory:{record["n_memory"]}")
-#         out.append(f"n_aux_state:{record["n_aux_state"]}")
-#
-#     with open(f"dati_{j}.txt", "w", encoding="utf-8") as f:
-#         f.write("\n".join(out))
-#
-# f.close()
-
-    for n in names:
-        if n not in stima_finale:
-            continue
-        med_costo = sum(stima_finale[n]["costo"]) / el
-        med_n_expand = sum(stima_finale[n]["n_expand"]) // el
-        med_n_memory = sum(stima_finale[n]["n_memory"]) // el
-        med_n_aux_state = sum(stima_finale[n]["n_aux_state"]) // el
-        std_n_expand = statistics.pstdev(stima_finale[n]["n_expand"])  # calcola deviazione standard
-        std_n_memory = statistics.pstdev(stima_finale[n]["n_memory"])
-        std_n_aux_state = statistics.pstdev(stima_finale[n]["n_aux_state"])
-        if n not in media:
-            media[n] = {
-                "nome": n,
-                "media_costo": [],
-                "media_n_expand": [],
-                "media_n_memory": [],
-                "media_n_aux_state": [],
-                "std_n_expand": [],
-                "std_n_memory": [],
-                "std_n_aux_state": []
-            }
-        media[n]["media_costo"].append(med_costo)
-        media[n]["media_n_expand"].append(med_n_expand)
-        media[n]["media_n_memory"].append(med_n_memory)
-        media[n]["media_n_aux_state"].append(med_n_aux_state)
-        media[n]["std_n_expand"].append(std_n_expand)
-        media[n]["std_n_memory"].append(std_n_memory)
-        media[n]["std_n_aux_state"].append(std_n_aux_state)
-
-    #plot_costs(stima_finale,n_depth)  # chiamo funzione plotting in \utils\plotting
+def summarise(values):
+    '''media e deviazione standard (0 se non ci sono valori)'''
+    if not values:
+        return 0, 0
+    return statistics.mean(values), statistics.pstdev(values)
 
 
-plot_media(media, v)
+def main():
+    parser = argparse.ArgumentParser(
+        description="Confronta algoritmi di ricerca sull'8-puzzle a diverse profondità della soluzione ottima."
+    )
+    parser.add_argument("--depths", type=int, nargs="+", default=[5, 10, 15, 20],
+                        choices=AVAILABLE_DEPTHS, help="profondità da analizzare (default: 5 10 15 20)")
+    parser.add_argument("--algorithms", nargs="+", default=list(SOLVERS), choices=list(SOLVERS),
+                        metavar="NAME", help="algoritmi da eseguire (default: tutti)")
+    parser.add_argument("--limit", type=int, default=None,
+                        help="numero massimo di problemi per profondità (default: tutti)")
+    parser.add_argument("--plots", metavar="DIR", default=None,
+                        help="salva i grafici come PNG in DIR invece di mostrarli")
+    parser.add_argument("--no-plots", action="store_true", help="non generare grafici")
+    args = parser.parse_args()
+
+    media = {}
+
+    for depth in args.depths:
+        n_problems, results = run_depth(depth, args.algorithms, args.limit)
+        print(f"\n=== Depth {depth} ({n_problems} problems) ===")
+        print(f"{'Algorithm':<24}{'mean cost':>10}{'optimal':>9}{'expanded':>14}"
+              f"{'max memory':>12}{'aux states':>12}{'time (s)':>10}")
+
+        for name in args.algorithms:
+            r = results[name]
+            optimal = sum(1 for c in r["costo"] if c == depth)
+            mean_cost, _ = summarise(r["costo"])
+            stats = {m: summarise(r[m]) for m in METRICS}
+            print(f"{name:<24}{mean_cost:>10.2f}{optimal:>5}/{n_problems:<3}"
+                  f"{stats['n_expand'][0]:>14.0f}{stats['n_memory'][0]:>12.0f}"
+                  f"{stats['n_aux_state'][0]:>12.0f}{r['tempo']:>10.2f}")
+            if r["non_risolti"]:
+                print(f"  {name}: {r['non_risolti']} problems not solved")
+
+            record = media.setdefault(name, {
+                "nome": name, "media_costo": [],
+                **{f"media_{m}": [] for m in METRICS},
+                **{f"std_{m}": [] for m in METRICS},
+            })
+            record["media_costo"].append(mean_cost)
+            for m in METRICS:
+                record[f"media_{m}"].append(stats[m][0])
+                record[f"std_{m}"].append(stats[m][1])
+
+    if not args.no_plots:
+        from utils.plotting import plot_media  # matplotlib serve solo per i grafici
+        plot_media(media, args.depths, output_dir=args.plots)
+
+
+if __name__ == "__main__":
+    main()
