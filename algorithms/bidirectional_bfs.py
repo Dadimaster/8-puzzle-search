@@ -76,8 +76,9 @@ class BidirectionalBFS(SearchAlgorithm):
                 "path": [self.problem.initial_state],
                 "actions": [],
                 "cost": 0,
-                "n_exspand": 0,
-                "n_memory": 4
+                "n_expand": 0,
+                "n_memory": 2,
+                "n_aux_state": 2
             }
 
         queue_f = deque([start_node]) #crei le due code
