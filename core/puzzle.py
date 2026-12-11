@@ -1,3 +1,4 @@
+from bisect import bisect_left
 from math import sqrt
 from config import COSTO
 
@@ -91,53 +92,50 @@ class Puzzle:
         index = state.index(value)
         return index // self.size, index % self.size
 
+    @staticmethod
+    def tiles_to_remove(goal_positions):
+        '''numero minimo di tessere da togliere da una riga (o colonna) perché
+        le restanti siano già nell'ordine del goal: lunghezza - LIS'''
+        lis = []  # lis[k] = minimo valore finale di una sottosequenza crescente lunga k+1
+        for position in goal_positions:
+            k = bisect_left(lis, position)
+            if k == len(lis):
+                lis.append(position)
+            else:
+                lis[k] = position
+        return len(goal_positions) - len(lis)
+
     def linear_conflict(self, state):
-        '''somma le inversioni presenti in ogni riga e in ogni colonna'''
+        '''numero di tessere in conflitto lineare, sommato su righe e colonne.
+
+        Due tessere sono in conflitto se stanno nella loro riga (o colonna) goal
+        ma in ordine inverso: almeno una deve uscire dalla linea e rientrare,
+        con 2 mosse in più rispetto a Manhattan. Si conta il numero minimo di
+        tessere da spostare per risolvere tutti i conflitti della linea, non il
+        numero di coppie invertite: contare le coppie sovrastima il costo (es.
+        tre tessere in ordine inverso sono 3 coppie ma bastano 2 tessere) e
+        rende l'euristica non ammissibile, quindi A* e IDA* non più ottimi.
+        Con K = 2, Manhattan + K * linear_conflict è ammissibile.'''
         conflicts = 0
 
-        # Controllo righe
-        for row in range(self.size):
-            goal_cols = []
+        for line in range(self.size):
+            goal_cols = []  # tessere della riga `line` che nel goal stanno in questa riga
+            goal_rows = []  # tessere della colonna `line` che nel goal stanno in questa colonna
 
-            for col in range(self.size):
-                value = state[row * self.size + col] #trasforma cordinate 2D in lineare
+            for k in range(self.size):
+                value = state[line * self.size + k]  # riga line, colonna k
+                if value != 0:
+                    goal_row, goal_col = self.get_position(self.goal_state, value)
+                    if goal_row == line:
+                        goal_cols.append(goal_col)
 
-                if value == 0:
-                    continue
+                value = state[k * self.size + line]  # riga k, colonna line
+                if value != 0:
+                    goal_row, goal_col = self.get_position(self.goal_state, value)
+                    if goal_col == line:
+                        goal_rows.append(goal_row)
 
-                goal_row, goal_col = self.get_position(self.goal_state, value) #si trova la cordinanta di dove dovrebbe stare
-
-                # considero solo le tessere che nel goal devono stare in questa riga
-                if goal_row == row:
-                    goal_cols.append(goal_col)
-
-            # conto le inversioni nelle colonne goal
-            for i in range(len(goal_cols)):
-                for j in range(i + 1, len(goal_cols)):
-                    if goal_cols[i] > goal_cols[j]:
-                        conflicts += 1
-
-        # Controllo colonne
-        for col in range(self.size):
-            goal_rows = []
-
-            for row in range(self.size):
-                value = state[row * self.size + col] #trasforma cordinate 2D in lineare
-
-                if value == 0:
-                    continue
-
-                goal_row, goal_col = self.get_position(self.goal_state, value)
-
-                # considero solo le tessere che nel goal devono stare in questa colonna
-                if goal_col == col:
-                    goal_rows.append(goal_row)
-
-            # conto le inversioni nelle righe goal
-            for i in range(len(goal_rows)):
-                for j in range(i + 1, len(goal_rows)):
-                    if goal_rows[i] > goal_rows[j]:
-                        conflicts += 1
+            conflicts += self.tiles_to_remove(goal_cols)
+            conflicts += self.tiles_to_remove(goal_rows)
 
         return conflicts
-
