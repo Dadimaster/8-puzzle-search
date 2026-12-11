@@ -127,6 +127,14 @@ The suite covers:
 - the depth limit of DLS
 - the test sets themselves: every problem must have exactly the declared optimal depth
 
+## Report
+
+The full project report is in
+[docs/Relazione_8_puzzle.pdf](docs/Relazione_8_puzzle.pdf) (in Italian). It
+covers the problem model, each algorithm, how the test sets were generated
+and the analysis of the results. It describes the code as submitted for the
+exam, before the fixes listed in [Validation and fixes](#validation-and-fixes).
+
 ## Project structure
 
 ```text
@@ -135,6 +143,7 @@ algorithms/  One module per search strategy
 utils/       Test set generation, plotting, path printing
 test/        JSON test sets grouped by optimal solution depth
 tests/       pytest suite
+docs/        Project report (PDF, Italian) and benchmark plots
 main.py      Benchmark command-line tool
 ```
 
